@@ -1,5 +1,5 @@
 [tools]
-go = "1.27.3"
+go = "1.27"
 
 [tasks."build"]
 description = "Build the binary"
@@ -21,9 +21,9 @@ run = "go tool mvdan.cc/gofumpt -w ./"
 description = "Fix runs the Go fix tool (cmd/fix) on the named packages and applies suggested fixes."
 run = "go fix ./..."
 
-[tasks."lint"]
+[tasks."check"]
 description = "Run all checks"
-run = "unset MISE_TASK_OUTPUT && mise run check:deadcode ::: check:gosec ::: check:staticcheck ::: check:vulncheck"
+run = "mise run check:deadcode ::: check:gosec ::: check:staticcheck ::: check:vulncheck"
 
 [tasks."check:deadcode"]
 description = "Run deadcode"
