@@ -2,71 +2,99 @@ package aivensync
 
 import (
 	"testing"
+	"time"
 )
 
-func TestFindStartIndex(t *testing.T) {
-	events := []*AivenEvent{
-		{ID: "a", Actor: "a", EventDesc: "a", EventType: "a", ServiceName: "a", Time: "a"},
-		{ID: "d", Actor: "a", EventDesc: "a", EventType: "a", ServiceName: "a", Time: "a"},
-		{ID: "b", Actor: "b", EventDesc: "b", EventType: "b", ServiceName: "b", Time: "b"},
-		{ID: "c", Actor: "c", EventDesc: "c", EventType: "c", ServiceName: "c", Time: "c"},
-	}
+func TestShouldEmit(t *testing.T) {
+	now := time.Now()
 
-	type args struct {
-		events         []*AivenEvent
-		lastAckedEvent *AivenEvent
-	}
 	tests := []struct {
-		name string
-		args args
-		want int
+		name          string
+		lastAckedTime time.Time
+		ackedIDs      map[string]struct{}
+		event         *AivenEvent
+		want          bool
 	}{
 		{
-			name: "find where to start if a was last acked event",
-			want: -1,
-			args: args{
-				lastAckedEvent: &AivenEvent{ID: "a", Actor: "a", EventDesc: "a", EventType: "a", ServiceName: "a", Time: "a"},
-				events:         events,
-			},
+			name:  "cold start emits everything",
+			event: &AivenEvent{ID: "a", CreateTime: now},
+			want:  true,
 		},
 		{
-			name: "find where to start if b was last acked event",
-			want: 1,
-			args: args{
-				lastAckedEvent: &AivenEvent{ID: "b", Actor: "b", EventDesc: "b", EventType: "b", ServiceName: "b", Time: "b"},
-				events:         events,
-			},
+			name:          "event older than marker is skipped",
+			lastAckedTime: now,
+			ackedIDs:      map[string]struct{}{"a": {}},
+			event:         &AivenEvent{ID: "b", CreateTime: now.Add(-time.Second)},
+			want:          false,
 		},
 		{
-			name: "find where to start if c was last acked event",
-			want: 2,
-			args: args{
-				lastAckedEvent: &AivenEvent{ID: "c", Actor: "c", EventDesc: "c", EventType: "c", ServiceName: "c", Time: "c"},
-				events:         events,
-			},
+			name:          "already acked event at marker time is skipped",
+			lastAckedTime: now,
+			ackedIDs:      map[string]struct{}{"a": {}},
+			event:         &AivenEvent{ID: "a", CreateTime: now},
+			want:          false,
 		},
 		{
-			name: "find where to start if last acked event not in set of events",
-			want: 3,
-			args: args{
-				lastAckedEvent: &AivenEvent{ID: "z", Actor: "z", EventDesc: "z", EventType: "z", ServiceName: "z", Time: "z"},
-				events:         events,
-			},
+			name:          "unseen event at marker time is emitted",
+			lastAckedTime: now,
+			ackedIDs:      map[string]struct{}{"a": {}},
+			event:         &AivenEvent{ID: "b", CreateTime: now},
+			want:          true,
 		},
 		{
-			name: "find where to start if last acked event not set",
-			want: 3,
-			args: args{
-				lastAckedEvent: nil,
-				events:         events,
-			},
+			name:          "event newer than marker is emitted",
+			lastAckedTime: now,
+			ackedIDs:      map[string]struct{}{"a": {}},
+			event:         &AivenEvent{ID: "b", CreateTime: now.Add(time.Second)},
+			want:          true,
 		},
 	}
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := FindStartIndex(tt.args.events, tt.args.lastAckedEvent); got != tt.want {
-				t.Errorf("FindStartIndex() = %v, want %v", got, tt.want)
+			as := AivenSync{lastAckedTime: tt.lastAckedTime, ackedIDs: tt.ackedIDs}
+			if got := as.shouldEmit(tt.event); got != tt.want {
+				t.Errorf("shouldEmit() = %v, want %v", got, tt.want)
 			}
 		})
 	}
+}
+
+func TestAck(t *testing.T) {
+	now := time.Now()
+
+	t.Run("newer event resets acked IDs", func(t *testing.T) {
+		as := AivenSync{
+			lastAckedTime: now,
+			ackedIDs:      map[string]struct{}{"a": {}, "b": {}},
+		}
+
+		as.ack(&AivenEvent{ID: "c", CreateTime: now.Add(time.Second)})
+
+		if !as.lastAckedTime.Equal(now.Add(time.Second)) {
+			t.Errorf("lastAckedTime = %v, want %v", as.lastAckedTime, now.Add(time.Second))
+		}
+		if len(as.ackedIDs) != 1 {
+			t.Fatalf("ackedIDs = %v, want only c", as.ackedIDs)
+		}
+		if _, ok := as.ackedIDs["c"]; !ok {
+			t.Errorf("ackedIDs = %v, want c", as.ackedIDs)
+		}
+	})
+
+	t.Run("event at marker time accumulates acked IDs", func(t *testing.T) {
+		as := AivenSync{
+			lastAckedTime: now,
+			ackedIDs:      map[string]struct{}{"a": {}},
+		}
+
+		as.ack(&AivenEvent{ID: "b", CreateTime: now})
+
+		if !as.lastAckedTime.Equal(now) {
+			t.Errorf("lastAckedTime = %v, want %v", as.lastAckedTime, now)
+		}
+		if len(as.ackedIDs) != 2 {
+			t.Fatalf("ackedIDs = %v, want a and b", as.ackedIDs)
+		}
+	})
 }

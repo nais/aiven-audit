@@ -3,6 +3,7 @@ package aivensync
 import (
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/nais/aiven-audit/pkg/metrics"
 )
@@ -10,60 +11,85 @@ import (
 var log = slog.Default().With("subsystem", "app")
 var auditLog = slog.Default().With("subsystem", "audit")
 
+// without a marker we would replay the full 30 day retention window on every restart
+const coldStartWindow = 10 * time.Minute
+
 type AivenSync struct {
-	lastAckedEvent map[string]*AivenEvent
-	client         AivenClient
-	metrics        *metrics.Metrics
+	lastAckedTime time.Time
+	ackedIDs      map[string]struct{}
+	client        AivenClient
+	metrics       *metrics.Metrics
 }
 
-func NewAivenSync(aivenToken string, m *metrics.Metrics) AivenSync {
+func NewAivenSync(aivenToken, organizationID, projectName string, m *metrics.Metrics) AivenSync {
 	return AivenSync{
-		lastAckedEvent: make(map[string]*AivenEvent),
-		client:         NewAivenClient(aivenToken),
-		metrics:        m,
+		ackedIDs: make(map[string]struct{}),
+		client:   NewAivenClient(aivenToken, organizationID, projectName),
+		metrics:  m,
 	}
 }
 
 func (as *AivenSync) Synchronize() error {
 	log.Info("syncing")
-	projects, err := as.client.GetProjects()
-	if err != nil {
-		return fmt.Errorf("get projects: %w", err)
+
+	fromTime := time.Now().Add(-coldStartWindow).UTC().Format(time.RFC3339)
+	if !as.lastAckedTime.IsZero() {
+		fromTime = as.lastAckedTime.UTC().Format(time.RFC3339Nano)
 	}
 
-	for _, project := range projects {
-		log.Info("fetching events", "project", project.ProjectName)
-		events, err := as.client.GetProjectEvents(project.ProjectName)
+	cursor := ""
+	for {
+		eventLogs, err := as.client.GetProjectEventLogs(fromTime, cursor)
 		if err != nil {
-			return fmt.Errorf("get project events: %w", err)
+			return fmt.Errorf("get project event logs: %w", err)
 		}
 
-		for i := FindStartIndex(events, as.lastAckedEvent[project.ProjectName]); i >= 0; i-- {
-			auditLog.Info(events[i].EventDesc,
-				"actor", events[i].Actor,
-				"eventType", events[i].EventType,
-				"projectName", project.ProjectName,
-				"serviceName", events[i].ServiceName,
-				"time", events[i].Time,
+		for _, event := range eventLogs.Events {
+			if !as.shouldEmit(event) {
+				continue
+			}
+
+			auditLog.Info(event.Summary,
+				"actor", event.Actor,
+				"actorUserId", event.ActorUserID,
+				"eventType", event.EventType,
+				"projectName", event.ProjectID,
+				"serviceName", event.ServiceID,
+				"time", event.CreateTime,
 			)
-			as.lastAckedEvent[project.ProjectName] = events[i]
+			as.ack(event)
 			as.metrics.EventLogsSyncCounter.Inc()
 		}
-	}
 
-	return nil
+		if eventLogs.Next == "" {
+			return nil
+		}
+		cursor = eventLogs.Next
+	}
 }
 
-func FindStartIndex(events []*AivenEvent, lastAckedEvent *AivenEvent) int {
-	if lastAckedEvent == nil {
-		return len(events) - 1
+func (as *AivenSync) shouldEmit(event *AivenEvent) bool {
+	if as.lastAckedTime.IsZero() {
+		return true
 	}
 
-	for i, event := range events {
-		if event.Equals(lastAckedEvent) {
-			return i - 1
-		}
+	if event.CreateTime.Before(as.lastAckedTime) {
+		return false
 	}
 
-	return len(events) - 1
+	if event.CreateTime.Equal(as.lastAckedTime) {
+		_, seen := as.ackedIDs[event.ID]
+		return !seen
+	}
+
+	return true
+}
+
+func (as *AivenSync) ack(event *AivenEvent) {
+	if event.CreateTime.After(as.lastAckedTime) {
+		as.lastAckedTime = event.CreateTime
+		as.ackedIDs = make(map[string]struct{})
+	}
+
+	as.ackedIDs[event.ID] = struct{}{}
 }

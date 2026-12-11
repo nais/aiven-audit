@@ -1,12 +1,16 @@
 # Aiven Audit (Go) 📝🕵️
 
-Fetches project event logs from Aiven API, and logs them to standard out.
+Fetches project event logs from the Aiven API (`POST /v1/organization/{organization_id}/project/{project_id}/event-logs`), and logs them to standard out.
 
 ## Configuration
 
-| environment variable | description                |
-|----------------------|----------------------------|
-| AIVEN_AUDIT_PAT      | Access token for Aiven API |
+| environment variable  | description                          |
+|-----------------------|--------------------------------------|
+| AIVEN_AUDIT_PAT       | Access token for Aiven API           |
+| AIVEN_ORGANIZATION_ID | ID of the Aiven organization         |
+| AIVEN_PROJECT_NAME    | Name of the Aiven project to audit   |
+
+The access token needs the `project:event_logs:read` permission on the project.
 
 ## Verifying the aiven-audit images and their contents
 

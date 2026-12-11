@@ -6,16 +6,32 @@ import (
 )
 
 type AivenAuditConfig struct {
-	AivenAPIToken string `json:"aivenAPIToken"`
+	AivenAPIToken       string `json:"aivenAPIToken"`
+	AivenOrganizationID string `json:"aivenOrganizationID"`
+	AivenProjectName    string `json:"aivenProjectName"`
 }
 
 const (
-	AivenAPIToken = "aivenAPIToken"
+	AivenAPIToken       = "aivenAPIToken"
+	AivenOrganizationID = "aivenOrganizationID"
+	AivenProjectName    = "aivenProjectName"
 )
 
 func New() (*AivenAuditConfig, error) {
 	viper.SetDefault(AivenAPIToken, "")
 	err := viper.BindEnv(AivenAPIToken, "AIVEN_AUDIT_PAT")
+	if err != nil {
+		return nil, err
+	}
+
+	viper.SetDefault(AivenOrganizationID, "")
+	err = viper.BindEnv(AivenOrganizationID, "AIVEN_ORGANIZATION_ID")
+	if err != nil {
+		return nil, err
+	}
+
+	viper.SetDefault(AivenProjectName, "")
+	err = viper.BindEnv(AivenProjectName, "AIVEN_PROJECT_NAME")
 	if err != nil {
 		return nil, err
 	}

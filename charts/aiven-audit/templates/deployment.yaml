@@ -24,6 +24,10 @@ spec:
               value: "8080"
             - name: TENANT
               value: "{{ .Values.tenant.name }}"
+            - name: AIVEN_ORGANIZATION_ID
+              value: "{{ .Values.app.aiven.organizationId }}"
+            - name: AIVEN_PROJECT_NAME
+              value: "{{ .Values.app.aiven.projectName }}"
           envFrom:
             - secretRef:
                 name: {{ .Release.Name }}

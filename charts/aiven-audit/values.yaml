@@ -3,6 +3,9 @@ alerts: true
 app:
   fullname: aiven-audit
   namespace: nais-system
+  aiven:
+    organizationId: ""
+    projectName: ""
   resources:
     limits:
       memory: 128Mi

@@ -15,6 +15,18 @@ values:
     config:
       type: string
       secret: true
+  app.aiven.organizationId:
+    displayName: Aiven organization ID
+    computed:
+      template: '"{{ .Env.aiven_organization_id }}"'
+    config:
+      type: string
+  app.aiven.projectName:
+    displayName: Aiven project name
+    computed:
+      template: '"{{ .Env.aiven_project }}"'
+    config:
+      type: string
   tenant.name:
     displayName: Tenant name
     computed:

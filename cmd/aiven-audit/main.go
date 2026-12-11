@@ -51,7 +51,7 @@ func run() error {
 		return err
 	}
 
-	aivenSync := aivensync.NewAivenSync(cfg.AivenAPIToken, m)
+	aivenSync := aivensync.NewAivenSync(cfg.AivenAPIToken, cfg.AivenOrganizationID, cfg.AivenProjectName, m)
 
 	go syncEvents(programContext, aivenSync)
 
