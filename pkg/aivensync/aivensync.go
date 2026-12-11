@@ -8,8 +8,10 @@ import (
 	"github.com/nais/aiven-audit/pkg/metrics"
 )
 
-var log = slog.Default().With("subsystem", "app")
-var auditLog = slog.Default().With("subsystem", "audit")
+var (
+	log      = slog.Default().With("subsystem", "app")
+	auditLog = slog.Default().With("subsystem", "audit")
+)
 
 // without a marker we would replay the full 30 day retention window on every restart
 const coldStartWindow = 10 * time.Minute
@@ -49,7 +51,8 @@ func (as *AivenSync) Synchronize() error {
 				continue
 			}
 
-			auditLog.Info(event.Summary,
+			auditLog.Info(
+				event.Summary,
 				"actor", event.Actor,
 				"actorUserId", event.ActorUserID,
 				"eventType", event.EventType,
