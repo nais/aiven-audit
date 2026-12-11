@@ -8,11 +8,6 @@ import (
 	"github.com/nais/aiven-audit/pkg/metrics"
 )
 
-var (
-	log      = slog.Default().With("subsystem", "app")
-	auditLog = slog.Default().With("subsystem", "audit")
-)
-
 // without a marker we would replay the full 30 day retention window on every restart
 const coldStartWindow = 10 * time.Minute
 
@@ -32,7 +27,10 @@ func NewAivenSync(aivenToken, organizationID, projectName string, m *metrics.Met
 }
 
 func (as *AivenSync) Synchronize() error {
-	log.Info("syncing")
+	status := "success"
+	defer func() {
+		as.metrics.SyncsTotal.WithLabelValues(status).Inc()
+	}()
 
 	fromTime := time.Now().Add(-coldStartWindow).UTC().Format(time.RFC3339)
 	if !as.lastAckedTime.IsZero() {
@@ -43,6 +41,7 @@ func (as *AivenSync) Synchronize() error {
 	for {
 		eventLogs, err := as.client.GetProjectEventLogs(fromTime, cursor)
 		if err != nil {
+			status = "error"
 			return fmt.Errorf("get project event logs: %w", err)
 		}
 
@@ -51,7 +50,7 @@ func (as *AivenSync) Synchronize() error {
 				continue
 			}
 
-			auditLog.Info(
+			slog.With("subsystem", "audit").Info(
 				event.Summary,
 				"actor", event.Actor,
 				"actorUserId", event.ActorUserID,

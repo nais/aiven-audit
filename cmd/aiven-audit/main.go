@@ -21,7 +21,7 @@ const (
 	continuousSyncInterval = 10 * time.Second
 )
 
-var log = slog.Default().With("subsystem", "app")
+var log *slog.Logger
 
 func main() {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stderr, nil)))

@@ -40,4 +40,24 @@ spec:
           labels:
             severity: warning
             namespace: {{ .Values.app.namespace }}
+        - alert: Synk kjører ikke
+          expr: sum(increase(aivenaudit_syncs_total[5m])) == 0
+          for: 5m
+          annotations:
+            description: |
+              aiven-audit har ikke kjørt synk mot Aiven de siste 5 minuttene, selv om podden kjører!
+            action: "Se `kubectl logs -l app=aiven-audit` for logger, synken kan ha hengt seg opp mot api.aiven.io"
+          labels:
+            severity: warning
+            namespace: {{ .Values.app.namespace }}
+        - alert: Synk feiler
+          expr: sum(increase(aivenaudit_syncs_total{status="success"}[10m])) == 0 and sum(increase(aivenaudit_syncs_total[10m])) > 0
+          for: 5m
+          annotations:
+            description: |
+              aiven-audit har ikke hatt en vellykket synk mot Aiven de siste 10 minuttene!
+            action: "Sjekk loggene til aiven-audit for å se hvorfor synken feiler"
+          labels:
+            severity: warning
+            namespace: {{ .Values.app.namespace }}
 {{ end }}

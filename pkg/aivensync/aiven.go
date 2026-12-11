@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"time"
 )
@@ -60,7 +61,7 @@ type aivenClient struct {
 func closeResponseBody(body io.ReadCloser) {
 	err := body.Close()
 	if err != nil {
-		log.Warn("Unable to close response body", "error", err)
+		slog.With("subsystem", "app").Warn("Unable to close response body", "error", err)
 	}
 }
 

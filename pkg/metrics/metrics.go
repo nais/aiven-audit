@@ -10,6 +10,7 @@ import (
 
 type Metrics struct {
 	EventLogsSyncCounter prometheus.Counter
+	SyncsTotal           *prometheus.CounterVec
 }
 
 func SetupMetrics() *Metrics {
@@ -19,6 +20,11 @@ func SetupMetrics() *Metrics {
 			Name:      "event_logs_synced_total",
 			Help:      "The total number of synchronized event logs",
 		}),
+		SyncsTotal: promauto.NewCounterVec(prometheus.CounterOpts{
+			Namespace: "aivenaudit",
+			Name:      "syncs_total",
+			Help:      "The total number of sync runs by status",
+		}, []string{"status"}),
 	}
 
 	return m
